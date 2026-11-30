@@ -11,7 +11,6 @@ export default function Home() {
       <Hero />
       <AboutUs />
       <Theme />
-      <Gallery/>
       <Events />
       <Sponsor/>
       {/* <SponsorCta /> */}
