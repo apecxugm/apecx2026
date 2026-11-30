@@ -1,16 +1,64 @@
-import ComingSoon from "@/src/components/coming-soon";
 import Container from "@/src/components/ui/container";
+import Image from "next/image";
 
-const Gallery = () => {
+const sponsors = [
+  { name: "PetroChina", image: "/sponsors/petrochina.webp", size: "XL", width: 571, height: 400 },
+  { name: "ExxonMobil Cepu Limited", image: "/sponsors/exxonmobil.webp", size: "L", width: 1440, height: 400 },
+  { name: "Rock Flow Dynamics Indonesia", image: "/sponsors/rfd.webp", size: "L", width: 1282, height: 400 },
+  { name: "PT Natuna Prime EP", image: "/sponsors/prime-natuna.webp", size: "M", width: 976, height: 400 },
+  { name: "Grand Rohan", image: "/sponsors/grand-rohan.webp", size: "M", width: 680, height: 400 },
+  { name: "Pertamina EP", image: "/sponsors/pertamina-ep.webp", size: "S", width: 1507, height: 400 },
+  { name: "Hotel UC", image: "/sponsors/hotel-uc.webp", size: "S", width: 1907, height: 400 },
+  { name: "Bus Tamijaya", image: "/sponsors/tamijaya.webp", size: "S", width: 1452, height: 400 },
+  { name: "Raficom", image: "/sponsors/raficom.webp", size: "XS", width: 400, height: 400 },
+];
+
+const sponsorSizeClasses: Record<string, string> = {
+  XL: "h-32 md:h-[160px]",
+  L: "h-28 md:h-[120px]",
+  M: "h-24 md:h-[100px]",
+  S: "h-20 md:h-[80px]",
+  XS: "h-16 md:h-[70px]",
+};
+
+const sponsorRows = [["XL"], ["L"], ["M"], ["S", "XS"]];
+
+const Sponsor = () => {
   return (
     <section className="relative overflow-hidden flex flex-col items-center bg-[#FCEFFB] justify-center md:py-35 py-18 md:space-y-4 space-y-6">
       <Container className="h-fit z-2">
         <div className="flex flex-col md:flex-row justify-between w-full md:items-center space-y-3">
-          <h3 className="text-black">The Road to Innovation.</h3>
-          <p className="md:pr-10 text-black md:text-lg text-base">Don’t miss a single beat. Follow the official APECX 2026 event schedule.</p>
+          <h3 className="text-black">Thank you to our sponsors!</h3>
+          {/* <p className="md:pr-10 text-black md:text-lg text-base">Don’t miss a single beat. Follow the official APECX 2026 event schedule.</p> */}
         </div>
       </Container>
-      <ComingSoon />
+
+      <Container className="z-2">
+        <div className="flex w-full flex-col items-center gap-10 md:gap-14">
+          {sponsorRows.map((row) => (
+            <div key={row.join("-")} className="flex w-full flex-wrap items-center justify-center gap-x-6 gap-y-8 md:gap-x-8 md:gap-y-10">
+              {row.flatMap((size) =>
+                sponsors
+                  .filter((sponsor) => sponsor.size === size)
+                  .map((sponsor) => (
+                    <div key={sponsor.name} className="flex max-w-full items-center justify-center">
+                      <Image
+                        src={sponsor.image}
+                        alt={sponsor.name}
+                        width={sponsor.width}
+                        height={sponsor.height}
+                        sizes="(max-width: 768px) 90vw, 80vw"
+                        className={`${sponsorSizeClasses[sponsor.size]} w-auto max-w-[90vw] object-contain md:max-w-full`}
+                      />
+                    </div>
+                  )),
+              )}
+            </div>
+          ))}
+        </div>
+      </Container>
+      
+      {/* <ComingSoon /> */}
 
       {/* right svg */}
       <svg className="md:block hidden absolute scale-105 right-0" xmlns="http://www.w3.org/2000/svg" width="311" height="740" viewBox="0 0 311 740" fill="none">
@@ -95,4 +143,4 @@ const Gallery = () => {
   );
 }
 
-export default Gallery;
+export default Sponsor;

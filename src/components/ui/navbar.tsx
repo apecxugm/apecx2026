@@ -13,7 +13,7 @@ const LINKS = [
   { name: 'Timeline', href: '/#timeline' },
   { name: 'Events', href: '/#events', hasDropdown: true },
   { name: 'Competitions', href: '/#competitions', hasDropdown: true },
-  { name: 'Game', href: '/#game', disabled: true },
+  // { name: 'Game', href: '/#game', disabled: true },
 ];
 
 const COMPETITION_LINKS = [
@@ -249,20 +249,7 @@ const Navbar = () => {
       >
         <div className="flex flex-col mx-4 md:mx-8 py-[10px] gap-2">
           {LINKS.map((link) =>
-            link.disabled ? (
-              <span
-                key={link.name}
-                aria-disabled="true"
-                className={cn(
-                  'flex items-center justify-between px-4 text-sm py-[10px] text-neutral-400 cursor-not-allowed select-none',
-                  link.name === 'Theme' && 'border-t border-black',
-                  link.name === 'Game' && 'border-b border-black',
-                )}
-              >
-                {link.name}
-                {link.hasDropdown && <CaretRightIcon size={18} className="text-neutral-400" />}
-              </span>
-            ) : link.hasDropdown ? (
+            link.hasDropdown ? (
               <div key={link.name}>
                 <button
                   onClick={() =>
@@ -406,13 +393,6 @@ const DesktopLinks = ({
                   />
                 </div>
               </>
-            ) : link.disabled ? (
-              <span
-                aria-disabled="true"
-                className="text-sm font-medium text-neutral-400 cursor-not-allowed select-none"
-              >
-                {link.name}
-              </span>
             ) : (
               <Link
                 href={link.href}
