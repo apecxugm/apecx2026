@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -20,6 +22,69 @@ var (
 	sheetsService *sheets.Service
 	spreadsheetID string
 )
+
+var validVouchers = map[string]int{
+	"APECX2026ROADSHOWUGM1": 15,
+	"APECX2026ROADSHOWUPNVYK22": 15,
+	"APECX2026ROADSHOWUII3": 15,
+	"APECX2026ROADSHOWUNY44": 15,
+	"APECX2026ROADSHOWUINSUKA5": 15,
+	"APECX2026ROADSHOWITNY66": 15,
+	"APECX2026ROADSHOWAKPRIND7": 15,
+	"APECX2026ROADSHOWUTY88": 15,
+	"APECX2026ROADSHOWUAD9": 15,
+	"APECX2026ROADSHOWSTIEYKPN10": 15,
+	"APECX2026ROADSHOWSADHAR11": 15,
+	"APECX2026ROADSHOWUMY12": 15,
+	"APECX2026ROADSHOWATMAJAYA13": 15,
+	"APECX2026ROADSHOWITB111": 15,
+	"APECX2026ROADSHOWUNPAD112": 15,
+	"APECX2026ROADSHOWUI113": 15,
+	"APECX2026ROADSHOWITERA114": 15,
+	"APECX2026ROADSHOWUPI115": 15,
+	"APECX2026ROADSHOWUNPER116": 15,
+	"APECX2026ROADSHOWTRISAKTI117": 15,
+	"APECX2026ROADSHOWUPNVJAKARTA118": 15,
+	"APECX2026ROADSHOWPRESIDENTUNIVERSITY119": 15,
+	"APECX2026ROADSHOWTELKOMUNIVERSITY110": 15,
+	"APECX2026ROADSHOWBINUS121": 15,
+	"APECX2026ROADSHOWUNSIKA122": 15,
+	"APECX2026ROADSHOWUNJANI123": 15,
+	"APECX2026ROADSHOWUNISBA124": 15,
+	"APECX2026ROADSHOWPASUNDAN125": 15,
+	"APECX2026ROADSHOWUB201": 15,
+	"APECX2026ROADSHOWUNESA202": 15,
+	"APECX2026ROADSHOWUPNVJT203": 15,
+	"APECX2026ROADSHOWUNNES204": 15,
+	"APECX2026ROADSHOWITS205": 15,
+	"APECX2026ROADSHOWUNDIP206": 15,
+	"APECX2026ROADSHOWUNAIR207": 15,
+	"APECX2026ROADSHOWUNSOED208": 15,
+	"APECX2026ROADSHOWUNS209": 15,
+	"APECX2026ROADSHOWUNEJ210": 15,
+	"APECX2026ROADSHOWAKAMIGAS211": 15,
+	"APECX2026ROADSHOWSPEJAVA": 15,
+	"APECX2026ROADSHOWPUBLIC": 15,
+
+	"KODEBUATTESTDOANG": 15,
+
+	"TETIUGM_DISCOUNT": 5,
+	"TNTFUGM_DISCOUNT": 5,
+	"TSLUGM_DISCOUNT": 5,
+	"TMESINUGM_DISCOUNT": 5,
+	"PWKUGM_DISCOUNT": 5,
+	"TGEOLUGM_DISCOUNT": 5,
+	"ARSIUGM_DISCOUNT": 5,
+	"MENEUGM_DISCOUNT": 5,
+	"AKUNTUGM_DISCOUNT": 5,
+	"MKPUGM_DISCOUNT": 5,
+	"HIUGM_DISCOUNT": 5,
+	"ILKOMUGM_DISCOUNT": 5,
+	"HMTIUGM_DISCOUNT": 5,
+	"GEOFISUGM_DISCOUNT": 5,
+	"KIMIAUGM_DISCOUNT": 5,
+	"TEKKIMUGM_DISCOUNT": 5,
+}
 
 func main() {
 	godotenv.Load()
@@ -66,6 +131,7 @@ func main() {
 	})
 
 	r.POST("/register", handleRegister)
+	r.POST("/voucher/validate", handleVoucherValidate)
 
 	fmt.Println("Server jalan di http://localhost:8080")
 	r.Run(":8080")
@@ -91,6 +157,7 @@ func handleRegister(c *gin.Context) {
 		Member4Name:  c.PostForm("member4_name"),
 		Member4Email: c.PostForm("member4_email"),
 		Member4Phone: c.PostForm("member4_phone"),
+		VoucherCode: c.PostForm("voucher_code"),
 	}
 
 	if err := validateInput(input); err != nil {
@@ -156,6 +223,26 @@ func handleRegister(c *gin.Context) {
 		return
 	}
 
+	// Validate voucher if provided (case-sensitive)
+	voucherCode := strings.TrimSpace(input.VoucherCode)
+	if voucherCode != "" {
+		maxUses, exists := validVouchers[voucherCode]
+		if !exists {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Kode voucher tidak valid"})
+			return
+		}
+		usageCount, err := getVoucherUsageCount(voucherCode)
+		if err != nil {
+			fmt.Println("ERROR cek voucher:", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memvalidasi voucher: " + err.Error()})
+			return
+		}
+		if usageCount >= maxUses {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Voucher sudah mencapai batas penggunaan maksimal"})
+			return
+		}
+	}
+
 	// input ke sheets
 	timestamp := time.Now().Format("02-01-2006 15:04:05")
 	row := []interface{}{
@@ -167,6 +254,7 @@ func handleRegister(c *gin.Context) {
 		input.Member3Name, input.Member3Email, input.Member3Phone,
 		input.Member4Name, input.Member4Email, input.Member4Phone,
 		paymentURL, studentIDURL, followProofURL, twibbonURL, storyURL, whatsappURL,
+		voucherCode,
 	}
 
 	sheetName := getSheetName(input.Competition)
@@ -175,6 +263,14 @@ func handleRegister(c *gin.Context) {
 		fmt.Println("ERROR Google Sheets:", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan data: " + err.Error()})
 		return
+	}
+
+	// Track voucher usage after successful registration
+	if voucherCode != "" {
+		if err := trackVoucherUsage(voucherCode, input.TeamName); err != nil {
+			fmt.Println("WARNING: Gagal tracking voucher:", err)
+			// Don't fail the registration, just log the warning
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Registrasi berhasil!"})
@@ -277,4 +373,112 @@ func getSheetName(competition string) string {
 	default:
 		return "Sheet1"
 	}
+}
+
+// --- Voucher helpers ---
+
+func getVoucherUsageCount(code string) (int, error) {
+	resp, err := sheetsService.Spreadsheets.Values.
+		Get(spreadsheetID, "Vouchers!C:C").
+		Do()
+	if err != nil {
+		return 0, fmt.Errorf("gagal baca sheet Vouchers: %w", err)
+	}
+
+	count := 0
+	for _, row := range resp.Values {
+		if len(row) > 0 {
+			if fmt.Sprintf("%v", row[0]) == code {
+				count++
+			}
+		}
+	}
+	return count, nil
+}
+
+func trackVoucherUsage(code string, teamName string) error {
+	timestamp := time.Now().Format("02-01-2006 15:04:05")
+	row := []interface{}{timestamp, code, teamName}
+
+	// Find the next available row
+	resp, err := sheetsService.Spreadsheets.Values.
+		Get(spreadsheetID, "Vouchers!B2:B").
+		Do()
+	if err != nil {
+		return fmt.Errorf("gagal baca sheet Vouchers: %w", err)
+	}
+
+	nextRow := len(resp.Values) + 2
+	writeRange := fmt.Sprintf("Vouchers!B%d", nextRow)
+	valueRange := &sheets.ValueRange{
+		Values: [][]interface{}{row},
+	}
+
+	_, err = sheetsService.Spreadsheets.Values.
+		Update(spreadsheetID, writeRange, valueRange).
+		ValueInputOption("RAW").
+		Do()
+
+	if err != nil {
+		return fmt.Errorf("gagal tulis ke sheet Vouchers: %w", err)
+	}
+
+	// Write auto-number formula in column A
+	formulaRange := fmt.Sprintf("Vouchers!A%d", nextRow)
+	formulaValue := &sheets.ValueRange{
+		Values: [][]interface{}{
+			{fmt.Sprintf(`=IF(B%d<>"",ROW()-1,"")`, nextRow)},
+		},
+	}
+
+	_, err = sheetsService.Spreadsheets.Values.
+		Update(spreadsheetID, formulaRange, formulaValue).
+		ValueInputOption("USER_ENTERED").
+		Do()
+
+	if err != nil {
+		return fmt.Errorf("gagal tulis formula kolom A Vouchers: %w", err)
+	}
+
+	fmt.Printf("Voucher %s digunakan oleh tim %s\n", code, teamName)
+	return nil
+}
+
+type voucherValidateRequest struct {
+	Code string `json:"code"`
+}
+
+func handleVoucherValidate(c *gin.Context) {
+	var req voucherValidateRequest
+	if err := json.NewDecoder(c.Request.Body).Decode(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"valid": false, "error": "Request body tidak valid"})
+		return
+	}
+
+	code := strings.TrimSpace(req.Code)
+	if code == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"valid": false, "error": "Kode voucher wajib diisi"})
+		return
+	}
+
+	maxUses, exists := validVouchers[code]
+	if !exists {
+		c.JSON(http.StatusOK, gin.H{"valid": false, "error": "Kode voucher tidak ditemukan"})
+		return
+	}
+
+	usageCount, err := getVoucherUsageCount(code)
+	if err != nil {
+		fmt.Println("ERROR cek voucher:", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"valid": false, "error": "Gagal memvalidasi voucher"})
+		return
+	}
+
+	if usageCount >= maxUses {
+		c.JSON(http.StatusOK, gin.H{"valid": false, "error": "Voucher sudah mencapai batas penggunaan maksimal"})
+		return
+	}
+
+	remaining := maxUses - usageCount
+	c.JSON(http.StatusOK, gin.H{"valid": true, "remaining": remaining})
 }
